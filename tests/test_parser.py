@@ -20,6 +20,8 @@ import json
 import warnings
 from os import listdir
 from os.path import dirname, isfile, join
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import GeneratorType
 from typing import List
 from unittest import TestCase
@@ -43,6 +45,23 @@ class TestParser(TestCase):
                 continue
 
             self._test_req_file(req_file=fn)
+
+    def test_requirement_includes(self) -> None:
+        with TemporaryDirectory() as directory:
+            base = Path(directory) / 'base.txt'
+            base.write_text('requests==2.32.3\n')
+            dev = Path(directory) / 'dev.txt'
+            for line in ('-r base.txt   # dependencies', '--requirement=base.txt', '-rbase.txt',
+                         '--requirement base.txt\t# dependencies'):
+                with self.subTest(line=line):
+                    dev.write_text(f'{line}\npytest==8.3.4\n')
+                    with dev.open() as f:
+                        self.assertEqual([req.line for req in parse(f)], ['requests==2.32.3', 'pytest==8.3.4'])
+
+    def test_missing_include_filename(self) -> None:
+        for line in ('-r', '--requirement', '--requirement=', '-r # missing'):
+            with self.subTest(line=line), self.assertRaises(ValueError):
+                list(parse(line))
 
     def _test_req_file(self, req_file: str) -> None:
         fp = join(TestParser._requirements_files_dir, req_file)

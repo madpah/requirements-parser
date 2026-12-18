@@ -17,6 +17,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import os
+import re
 import warnings
 from typing import Iterator, TextIO, Union
 
@@ -66,7 +67,11 @@ def parse(reqstr: Union[str, TextIO]) -> Iterator[Requirement]:
             # hashes are lines that start with --hash=
             continue
         elif line.startswith(('-r', '--requirement')):
-            _, new_filename = line.split()
+            include = re.split(r'\s#', line, maxsplit=1)[0].rstrip()
+            match = re.fullmatch(r'(?:-r\s*|--requirement(?:=|\s+))(\S+)', include)
+            if not match:
+                raise ValueError(f'Invalid requirement include: {line}')
+            new_filename = match.group(1)
             new_file_path = os.path.join(os.path.dirname(filename or '.'),
                                          new_filename)
             with open(new_file_path) as f:
