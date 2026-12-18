@@ -38,6 +38,16 @@ class TestRequirement(TestCase):
     def test_simple_inequality(self) -> None:
         self.assertNotEqual(*TestRequirement.get_reqs('pylib==1.0.0', 'pylib==1.0.1'))
 
+    def test_different_sources_are_not_equal(self) -> None:
+        for first, second in (
+            ('https://example.com/a.whl', 'https://example.com/b.whl'),
+            ('pkg @ git+https://example.com/a.git@v1', 'pkg @ git+https://example.com/b.git@v1'),
+            ('git+https://example.com/pkg.git#subdirectory=api', 'git+https://example.com/pkg.git#subdirectory=sdk'),
+            ('-e a/pkg', '-e b/pkg'),
+        ):
+            with self.subTest(first=first, second=second):
+                self.assertNotEqual(*TestRequirement.get_reqs(first, second))
+
     def test_spec_order_equality(self) -> None:
         """
         The same specifications, in a different order, are still equal
